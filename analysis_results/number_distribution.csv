@@ -1,0 +1,9 @@
+﻿特征,值
+red_zone_counts,"{""small"": 3791, ""middle"": 3811, ""large"": 3588}"
+red_zone_ratio,"{""small"": 0.3387846291331546, ""middle"": 0.3405719392314567, ""large"": 0.3206434316353887}"
+red_parity_counts,"{""odd"": 5686, ""even"": 5504}"
+red_parity_ratio,"{""odd"": 0.5081322609472744, ""even"": 0.4918677390527256}"
+blue_zone_counts,"{""front"": 938, ""back"": 927}"
+blue_zone_ratio,"{""front"": 0.5029490616621984, ""back"": 0.4970509383378016}"
+blue_parity_counts,"{""odd"": 926, ""even"": 939}"
+blue_parity_ratio,"{""odd"": 0.49651474530831097, ""even"": 0.503485254691689}"
