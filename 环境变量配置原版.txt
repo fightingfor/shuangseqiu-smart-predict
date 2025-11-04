@@ -1,0 +1,57 @@
+export LANG=en_US.UTF-8
+export PATH=/opt/homebrew/bin:/usr/local/arcanist/bin/:/usr/local/libphutil/bin:$PATH
+
+#go
+export GOROOT=/usr/local/go
+export PATH=$GOROOT/bin:$PATH
+export GOPATH=/Users/jinguangliu/code/GoProjects
+export GO111MODULE=on
+export GOPROXY=https://goproxy.cn
+
+
+
+#nvm
+export NVM_DIR="$HOME/.nvm"
+source $(brew --prefix nvm)/nvm.sh
+
+
+#java
+# 固定路径
+export JAVA_8_HOME="/Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home"
+export JAVA_11_HOME="/Library/Java/JavaVirtualMachines/zulu-11.jdk/Contents/Home"
+export JAVA_17_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+export JAVA_21_HOME="/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home"
+
+# 动态切换（防止 PATH 叠加）
+alias jdk8='export JAVA_HOME=$JAVA_8_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk11='export JAVA_HOME=$JAVA_11_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk17='export JAVA_HOME=$JAVA_17_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk21='export JAVA_HOME=$JAVA_21_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+
+# 默认使用 JDK8
+export JAVA_HOME=$JAVA_17_HOME
+export PATH=$JAVA_HOME/bin:$PATH
+
+
+#gradle
+export GRADLE_HOME=/Users/jinguangliu/.gradle/wrapper/dists/gradle-5.6.4-all/ankdp27end7byghfw1q2sw75f/gradle-5.6.4
+export PATH=${PATH}:${GRADLE_HOME}/bin
+#mysql
+export PATH="/opt/homebrew/opt/mysql@8.0/bin:$PATH"
+#android
+export ANDROID_HOME=/Users/jinguangliu/Library/Android/sdk
+export PATH=$ANDROID_HOME/platform-tools:$PATH
+export PATH=$ANDROID_HOME/tools:$PATH
+export PATH=$ANDROID_HOME/tools/bin:$PATH
+
+#flutter
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+
+export PATH=/Users/jinguangliu/development/flutter/bin:$PATH
+export PATH=/Users/jinguangliu/development/flutter/bin/cache/dart-sdk/bin:$PATH
+
+
+
+
+

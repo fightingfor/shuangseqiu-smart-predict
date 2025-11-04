@@ -1,0 +1,65 @@
+# 基础配置：语言编码
+export LANG=en_US.UTF-8
+
+# 核心：先初始化 PATH，确保 Homebrew 路径在最前面
+# 1. 系统默认基础路径
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# 2. Homebrew 路径（优先级最高）
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+# 3. 原有 arcanist 和 libphutil 路径
+export PATH="/usr/local/arcanist/bin:/usr/local/libphutil/bin:$PATH"
+
+
+# Go 环境配置
+export GOROOT=/usr/local/go
+export PATH="$GOROOT/bin:$PATH"  # 追加到现有 PATH 后
+export GOPATH=/Users/jinguangliu/code/GoProjects
+export GO111MODULE=on
+export GOPROXY=https://goproxy.cn
+
+
+# NVM（Node 版本管理）
+export NVM_DIR="$HOME/.nvm"
+source $(brew --prefix nvm)/nvm.sh
+
+
+# Java 环境配置（多版本切换）
+export JAVA_8_HOME="/Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home"
+export JAVA_11_HOME="/Library/Java/JavaVirtualMachines/zulu-11.jdk/Contents/Home"
+export JAVA_17_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+export JAVA_21_HOME="/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home"
+
+# 动态切换别名（保留原有逻辑，避免 PATH 重复叠加）
+alias jdk8='export JAVA_HOME=$JAVA_8_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk11='export JAVA_HOME=$JAVA_11_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk17='export JAVA_HOME=$JAVA_17_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+alias jdk21='export JAVA_HOME=$JAVA_21_HOME && PATH=$JAVA_HOME/bin:${PATH#"$JAVA_HOME/bin:"}'
+
+# 默认使用 JDK17（路径追加到现有 PATH 后）
+export JAVA_HOME=$JAVA_17_HOME
+export PATH="$JAVA_HOME/bin:$PATH"
+
+
+# Gradle 配置
+export GRADLE_HOME=/Users/jinguangliu/.gradle/wrapper/dists/gradle-5.6.4-all/ankdp27end7byghfw1q2sw75f/gradle-5.6.4
+export PATH="$PATH:$GRADLE_HOME/bin"  # 追加到现有 PATH 后
+
+
+# MySQL 配置（Homebrew 安装的 MySQL）
+export PATH="$PATH:/opt/homebrew/opt/mysql@8.0/bin"  # 追加到现有 PATH 后
+
+
+# Android SDK 配置
+export ANDROID_HOME=/Users/jinguangliu/Library/Android/sdk
+export PATH="$PATH:$ANDROID_HOME/platform-tools"      # 追加到现有 PATH 后
+export PATH="$PATH:$ANDROID_HOME/tools"              # 追加到现有 PATH 后
+export PATH="$PATH:$ANDROID_HOME/tools/bin"          # 追加到现有 PATH 后
+
+
+# Flutter & Dart 配置
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+
+# 合并重复的 Flutter 路径，追加到现有 PATH 后
+export PATH="$PATH:/Users/jinguangliu/development/flutter/bin"
+export PATH="$PATH:/Users/jinguangliu/development/flutter/bin/cache/dart-sdk/bin"

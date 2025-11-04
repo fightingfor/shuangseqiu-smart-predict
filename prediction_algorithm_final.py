@@ -580,13 +580,12 @@ class ShuangseqiuPredictor:
             # 训练模型
             red_models = []
             for j in range(6):
-                model = RandomForestRegressor(n_estimators=10, random_state=42)
+                model = RandomForestRegressor(n_estimators=10, random_state=None) # 确保每次训练都不同
                 model.fit(X, y_red[j])
                 red_models.append(model)
             
-            blue_model = RandomForestRegressor(n_estimators=10, random_state=42)
-            blue_model.fit(X, y_blue)
-            
+            blue_model = RandomForestRegressor(n_estimators=10)
+            blue_model.fit(X, y_blue)            
             # 生成预测结果
             predictions = []
             for _ in range(5):  # 生成5组预测
@@ -779,12 +778,16 @@ class ShuangseqiuPredictor:
             return []
     
     def save_predictions(self, predictions, method_name):
-        """保存预测结果"""
+        """保存预测结果 - 维护历史和当前两个文件"""
         try:
+            # 获取当前日期用于标识批次
+            current_date = datetime.now().strftime('%Y-%m-%d')
+            
             # 转换为DataFrame
             rows = []
             for i, pred in enumerate(predictions):
                 row = {
+                    '预测日期': current_date,
                     '预测序号': i + 1,
                     '红球': ' '.join(pred['红球']),
                     '蓝球': pred['蓝球']
@@ -795,14 +798,34 @@ class ShuangseqiuPredictor:
                 
                 rows.append(row)
             
-            df = pd.DataFrame(rows)
+            current_df = pd.DataFrame(rows)
             
-            # 保存为CSV
-            file_name = f"{method_name}.csv"
-            file_path = os.path.join(self.prediction_dir, file_name)
-            df.to_csv(file_path, index=False, encoding='utf-8-sig')
+            # 文件路径
+            current_file = os.path.join(self.prediction_dir, f"{method_name}_当前.csv")
+            history_file = os.path.join(self.prediction_dir, f"{method_name}_历史.csv")
             
-            logger.info(f"预测结果已保存至: {file_path}")
+            # 如果当前文件存在，将其追加到历史文件
+            if os.path.exists(current_file):
+                try:
+                    old_current_df = pd.read_csv(current_file)
+                    
+                    # 如果历史文件存在，追加；否则创建
+                    if os.path.exists(history_file):
+                        history_df = pd.read_csv(history_file)
+                        history_df = pd.concat([history_df, old_current_df], ignore_index=True)
+                    else:
+                        history_df = old_current_df
+                    
+                    # 保存历史文件
+                    history_df.to_csv(history_file, index=False, encoding='utf-8-sig')
+                    logger.info(f"已将上次预测追加到历史文件: {history_file}")
+                except Exception as e:
+                    logger.error(f"追加历史文件时出错: {e}")
+            
+            # 保存当前预测结果（覆盖旧的当前文件）
+            current_df.to_csv(current_file, index=False, encoding='utf-8-sig')
+            
+            logger.info(f"当前预测结果已保存至: {current_file}")
             return True
         except Exception as e:
             logger.error(f"保存预测结果时出错: {e}")
@@ -930,7 +953,8 @@ class ShuangseqiuPredictor:
             methods = ['基于频率预测', '基于模式预测', '混合预测', '基于机器学习预测', '基于相关性预测', '集成预测']
             
             for method in methods:
-                file_path = os.path.join(self.prediction_dir, f"{method}.csv")
+                # 读取当前预测文件（新的文件名格式）
+                file_path = os.path.join(self.prediction_dir, f"{method}_当前.csv")
                 if os.path.exists(file_path):
                     try:
                         df = pd.read_csv(file_path)

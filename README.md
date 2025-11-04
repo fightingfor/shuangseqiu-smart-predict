@@ -33,8 +33,16 @@
 
 本系统依赖以下Python库：
 
+# 创建虚拟环境（命名为 venv）
+python3 -m venv venv
+# macOS/Linux 激活虚拟环境
+source venv/bin/activate
+
+# Windows  激活虚拟环境
+venv\Scripts\activate
+
 ```bash
-pip install pandas numpy matplotlib seaborn requests scikit-learn
+pip3 install pandas numpy matplotlib seaborn requests scikit-learn
 ```
 
 ## 使用方法

@@ -370,9 +370,8 @@ class ShuangseqiuAPICrawler:
                 logger.warning("期号无法转换为整数，使用字符串排序")
                 df = df.sort_values('期号', ascending=True)
         
-        # 保存为CSV文件
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-        csv_file = os.path.join(self.data_dir, f"ssq_history_{len(df)}_{timestamp}.csv")
+        # 保存为CSV文件 - 固定文件名，不再每次生成新文件
+        csv_file = os.path.join(self.data_dir, "ssq_history.csv")
         df.to_csv(csv_file, index=False, encoding='utf-8-sig')
         
         logger.info(f"数据已保存至: {csv_file}")

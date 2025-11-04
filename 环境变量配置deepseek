@@ -1,0 +1,64 @@
+# ===== 核心PATH优先级设置 =====
+# 重置PATH：Homebrew优先级最高 > 系统基础路径 > 其他自定义路径
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+# ===== 按需追加路径 =====
+# Arcanist & libphutil
+export PATH="/usr/local/arcanist/bin:/usr/local/libphutil/bin:$PATH"
+
+# Go配置
+export GOROOT=/usr/local/go
+export GOPATH=/Users/jinguangliu/code/GoProjects
+export GO111MODULE=on
+export GOPROXY=https://goproxy.cn
+export PATH="$GOROOT/bin:$PATH"
+
+# NVM
+export NVM_DIR="$HOME/.nvm"
+source $(brew --prefix nvm)/nvm.sh
+
+# Java多版本管理（优化PATH处理）
+export JAVA_8_HOME="/Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home"
+export JAVA_11_HOME="/Library/Java/JavaVirtualMachines/zulu-11.jdk/Contents/Home"
+export JAVA_17_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+export JAVA_21_HOME="/Library/Java/JavaVirtualMachines/zulu-21.jdk/Contents/Home"
+
+# 安全切换函数（避免PATH污染）
+jdk() {
+  case $1 in
+    8)  export JAVA_HOME=$JAVA_8_HOME ;;
+    11) export JAVA_HOME=$JAVA_11_HOME ;;
+    17) export JAVA_HOME=$JAVA_17_HOME ;;
+    21) export JAVA_HOME=$JAVA_21_HOME ;;
+    *)  echo "Unsupported JDK version"; return 1 ;;
+  esac
+  # 从PATH中移除旧JDK路径
+  export PATH=$(echo $PATH | sed -E "s|:$JAVA_HOME/bin||g; s|$JAVA_HOME/bin:||g")
+  # 添加新JDK路径到最前
+  export PATH="$JAVA_HOME/bin:$PATH"
+}
+# 默认JDK17
+jdk 17
+
+# Gradle
+export GRADLE_HOME=/Users/jinguangliu/.gradle/wrapper/dists/gradle-5.6.4-all/ankdp27end7byghfw1q2sw75f/gradle-5.6.4
+export PATH="$PATH:$GRADLE_HOME/bin"
+
+# MySQL (Homebrew)
+export PATH="$PATH:/opt/homebrew/opt/mysql@8.0/bin"
+
+# Android
+export ANDROID_HOME=/Users/jinguangliu/Library/Android/sdk
+export PATH="$PATH:$ANDROID_HOME/platform-tools"
+export PATH="$PATH:$ANDROID_HOME/tools"
+export PATH="$PATH:$ANDROID_HOME/tools/bin"
+
+# Flutter
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+export PATH="$PATH:/Users/jinguangliu/development/flutter/bin"
+export PATH="$PATH:/Users/jinguangliu/development/flutter/bin/cache/dart-sdk/bin"
+
+# ===== Python优先级修复 =====
+# 确保Homebrew Python覆盖系统Python
+export PATH="/opt/homebrew/opt/python@3.12/libexec/bin:$PATH"

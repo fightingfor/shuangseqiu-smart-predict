@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双色球历史开奖数据</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+                .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 90vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        .controls {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 15px;
+            flex-shrink: 0;
+        }
+        
+        .data-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        
+        .data-table {
+            height: 100%;
+        }lid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .search-section {
+            flex: 1;
+            max-width: 600px;
+            margin: 0 20px;
+        }
+        
+        .search-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .search-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .search-group label {
+            font-weight: 600;
+            color: #495057;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        
+        .search-group input {
+            width: 80px;
+            padding: 6px 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 14px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .search-group input:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+        }
+        
+        .search-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .red-search-btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        }
+        
+        .red-search-btn:hover {
+            background: linear-gradient(135deg, #ff5252 0%, #d84315 100%);
+            transform: translateY(-2px);
+        }
+        
+        .blue-search-btn {
+            background: linear-gradient(135deg, #3742fa 0%, #2f3542 100%);
+        }
+        
+        .blue-search-btn:hover {
+            background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+            transform: translateY(-2px);
+        }
+        
+        .clear-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .clear-btn:hover {
+            background: linear-gradient(135deg, #5a6268 0%, #343a40 100%);
+            transform: translateY(-2px);
+        }
+        
+        .search-result {
+            min-height: 24px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 6px;
+            font-size: 14px;
+            color: #495057;
+            border-left: 4px solid #007bff;
+            margin-top: 10px;
+        }
+        
+        .search-result.success {
+            border-left-color: #28a745;
+            background: rgba(40, 167, 69, 0.1);
+            color: #155724;
+        }
+        
+        .search-result.warning {
+            border-left-color: #ffc107;
+            background: rgba(255, 193, 7, 0.1);
+            color: #856404;
+        }
+        
+        .search-result.error {
+            border-left-color: #dc3545;
+            background: rgba(220, 53, 69, 0.1);
+            color: #721c24;
+        }
+        
+        .pagination {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .pagination button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #007bff;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+        
+        .pagination button:hover:not(:disabled) {
+            background: #0056b3;
+            transform: translateY(-2px);
+        }
+        
+        .pagination button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .pagination .current-page {
+            background: #28a745;
+        }
+        
+        .info {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        
+        .data-table {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        
+        th {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px 10px;
+            text-align: center;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        td {
+            padding: 12px 10px;
+            text-align: center;
+            border-bottom: 1px solid #e9ecef;
+            transition: background-color 0.3s ease;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .ball {
+            display: inline-block;
+            width: 32px;
+            height: 32px;
+            line-height: 32px;
+            border-radius: 50%;
+            color: white;
+            font-weight: bold;
+            margin: 2px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 12px;
+        }
+        
+        .ball:hover {
+            transform: scale(1.2);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        
+        .red-ball {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            border: 2px solid #c0392b;
+        }
+        
+        .blue-ball {
+            background: linear-gradient(135deg, #3742fa 0%, #2f3542 100%);
+            border: 2px solid #2c2c54;
+        }
+        
+        .ball.highlighted {
+            animation: superPulse 0.8s infinite, glow 2s infinite alternate;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 1), 0 0 60px rgba(255, 165, 0, 0.8), 0 0 90px rgba(255, 69, 0, 0.6);
+            border: 3px solid #ffd700;
+            background: radial-gradient(circle, #ffff00 0%, #ffa500 50%, #ff4500 100%) !important;
+            color: #000 !important;
+            font-weight: 900;
+            z-index: 100;
+            position: relative;
+        }
+        
+        @keyframes superPulse {
+            0% { 
+                transform: scale(1) rotate(0deg); 
+                box-shadow: 0 0 30px rgba(255, 215, 0, 1), 0 0 60px rgba(255, 165, 0, 0.8), 0 0 90px rgba(255, 69, 0, 0.6);
+            }
+            25% { 
+                transform: scale(1.15) rotate(2deg); 
+                box-shadow: 0 0 40px rgba(255, 215, 0, 1), 0 0 80px rgba(255, 165, 0, 0.9), 0 0 120px rgba(255, 69, 0, 0.7);
+            }
+            50% { 
+                transform: scale(1.25) rotate(0deg); 
+                box-shadow: 0 0 50px rgba(255, 215, 0, 1), 0 0 100px rgba(255, 165, 0, 1), 0 0 150px rgba(255, 69, 0, 0.8);
+            }
+            75% { 
+                transform: scale(1.15) rotate(-2deg); 
+                box-shadow: 0 0 40px rgba(255, 215, 0, 1), 0 0 80px rgba(255, 165, 0, 0.9), 0 0 120px rgba(255, 69, 0, 0.7);
+            }
+            100% { 
+                transform: scale(1) rotate(0deg); 
+                box-shadow: 0 0 30px rgba(255, 215, 0, 1), 0 0 60px rgba(255, 165, 0, 0.8), 0 0 90px rgba(255, 69, 0, 0.6);
+            }
+        }
+        
+        @keyframes glow {
+            0% { 
+                filter: brightness(1.2) saturate(1.5);
+                border-color: #ffd700;
+            }
+            100% { 
+                filter: brightness(1.8) saturate(2);
+                border-color: #ff6b35;
+            }
+        }
+        
+        .period-number {
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+        
+        .weekday {
+            color: #7f8c8d;
+            font-size: 13px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-size: 18px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 10px;
+            }
+            
+            .header {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .controls {
+                padding: 15px 20px;
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .search-section {
+                max-width: none;
+                margin: 0;
+                order: 1;
+            }
+            
+            .search-controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .search-group {
+                justify-content: space-between;
+                width: 100%;
+            }
+            
+            .search-group input {
+                width: 100px;
+            }
+            
+            .pagination {
+                justify-content: center;
+                order: 2;
+            }
+            
+            .info {
+                order: 0;
+                text-align: center;
+                margin-bottom: 10px;
+            }
+            
+            table {
+                font-size: 12px;
+            }
+            
+            th, td {
+                padding: 8px 5px;
+            }
+            
+            .ball {
+                width: 28px;
+                height: 28px;
+                line-height: 28px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎱 双色球历史开奖数据</h1>
+            <p>点击球号查看历史相同号码</p>
+        </div>
+        
+        <div class="controls">
+            <div class="info">
+                <span id="total-info">总共 0 期数据</span>
+            </div>
+            
+            <!-- 搜索功能区域 -->
+            <div class="search-section">
+                <div class="search-controls">
+                    <div class="search-group">
+                        <label for="red-search">红球搜索:</label>
+                        <input type="number" id="red-search" min="1" max="33" placeholder="1-33">
+                        <button onclick="searchBall('red')" class="search-btn red-search-btn">搜索红球</button>
+                    </div>
+                    <div class="search-group">
+                        <label for="blue-search">蓝球搜索:</label>
+                        <input type="number" id="blue-search" min="1" max="16" placeholder="1-16">
+                        <button onclick="searchBall('blue')" class="search-btn blue-search-btn">搜索蓝球</button>
+                    </div>
+                    <button onclick="clearSearch()" class="clear-btn">清除搜索</button>
+                </div>
+                <div id="search-result" class="search-result"></div>
+            </div>
+            
+            <div class="pagination">
+                <button id="first-page" onclick="goToPage(1)">首页</button>
+                <button id="prev-page" onclick="goToPage(currentPage - 1)">上一页</button>
+                <span id="page-info">第 1 页，共 1 页</span>
+                <button id="next-page" onclick="goToPage(currentPage + 1)">下一页</button>
+                <button id="last-page" onclick="goToPage(totalPages)">末页</button>
+            </div>
+        </div>
+        
+        <div class="data-container">
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>期号</th>
+                            <th>星期</th>
+                            <th colspan="6">红球</th>
+                            <th>蓝球</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-tbody">
+                        <tr>
+                            <td colspan="9" class="loading">正在加载数据...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let allData = [];
+        let currentPage = 1;
+        let totalPages = 1;
+        const pageSize = 50;
+        let highlightedBalls = new Set();
+        let searchMode = false;
+        let searchBallType = '';
+        let searchBallNumber = '';
+        
+        // 加载数据
+        async function loadData() {
+            try {
+                const response = await fetch('lottery_data.json');
+                allData = await response.json();
+                totalPages = Math.ceil(allData.length / pageSize);
+                
+                document.getElementById('total-info').textContent = `总共 ${allData.length} 期数据`;
+                
+                displayPage(1);
+            } catch (error) {
+                console.error('加载数据失败:', error);
+                document.getElementById('data-tbody').innerHTML = 
+                    '<tr><td colspan="9" class="no-data">数据加载失败</td></tr>';
+            }
+        }
+        
+        // 搜索球号功能
+        function searchBall(ballType) {
+            const inputId = ballType === 'red' ? 'red-search' : 'blue-search';
+            const inputValue = document.getElementById(inputId).value;
+            const ballNumber = inputValue.padStart(2, '0');
+            
+            // 验证输入
+            const num = parseInt(inputValue);
+            if (!inputValue || isNaN(num)) {
+                showSearchResult('请输入有效的号码', 'error');
+                return;
+            }
+            
+            if (ballType === 'red' && (num < 1 || num > 33)) {
+                showSearchResult('红球号码范围为1-33', 'error');
+                return;
+            }
+            
+            if (ballType === 'blue' && (num < 1 || num > 16)) {
+                showSearchResult('蓝球号码范围为1-16', 'error');
+                return;
+            }
+            
+            // 清除之前的高亮
+            clearHighlights();
+            
+            // 设置搜索模式
+            searchMode = true;
+            searchBallType = ballType;
+            searchBallNumber = ballNumber;
+            
+            // 搜索并分析结果
+            const searchResults = analyzeSearchResults(ballType, ballNumber);
+            
+            // 如果找到结果，跳转到第一个匹配的页面并滚动到第一个结果
+            if (searchResults.appearances.length > 0) {
+                const firstMatch = searchResults.appearances[0];
+                const targetPage = Math.floor(firstMatch.index / pageSize) + 1;
+                
+                // 跳转到目标页面
+                displayPage(targetPage);
+                
+                // 等待页面渲染完成后滚动到第一个匹配项
+                setTimeout(() => {
+                    scrollToFirstMatch(ballType, ballNumber);
+                }, 100);
+            } else {
+                // 如果没有找到结果，仍然高亮当前页面的匹配项（如果有的话）
+                highlightSearchResults(ballType, ballNumber);
+            }
+            
+            // 显示搜索结果
+            displaySearchResults(ballType, ballNumber, searchResults);
+        }
+        
+        // 滚动到第一个匹配的球号
+        function scrollToFirstMatch(ballType, ballNumber) {
+            const dataContainer = document.querySelector('.data-container');
+            const firstMatchBall = document.querySelector(`.${ballType}-ball.highlighted`);
+            
+            if (firstMatchBall && dataContainer) {
+                // 获取球号相对于数据容器的位置
+                const ballRect = firstMatchBall.getBoundingClientRect();
+                const containerRect = dataContainer.getBoundingClientRect();
+                
+                // 计算需要滚动的距离
+                const scrollTop = dataContainer.scrollTop + (ballRect.top - containerRect.top) - 50; // 50px的偏移量
+                
+                // 平滑滚动到目标位置
+                dataContainer.scrollTo({
+                    top: Math.max(0, scrollTop),
+                    behavior: 'smooth'
+                });
+            }
+        }
+        
+        // 分析搜索结果
+        function analyzeSearchResults(ballType, ballNumber) {
+            const results = [];
+            let lastAppearance = null;
+            let gapCount = 0;
+            
+            // 遍历所有数据（按期号降序）
+            for (let i = 0; i < allData.length; i++) {
+                const row = allData[i];
+                let found = false;
+                
+                if (ballType === 'red') {
+                    // 检查红球
+                    for (let j = 1; j <= 6; j++) {
+                        if (row[`红球${j}`] === ballNumber) {
+                            found = true;
+                            break;
+                        }
+                    }
+                } else {
+                    // 检查蓝球
+                    if (row.蓝球 === ballNumber) {
+                        found = true;
+                    }
+                }
+                
+                if (found) {
+                    results.push({
+                        period: row.期号,
+                        weekday: row.星期,
+                        index: i
+                    });
+                    
+                    if (!lastAppearance) {
+                        lastAppearance = row.期号;
+                        gapCount = i;
+                    }
+                }
+            }
+            
+            return {
+                appearances: results,
+                lastAppearance: lastAppearance,
+                gapCount: gapCount,
+                totalCount: results.length,
+                frequency: ((results.length / allData.length) * 100).toFixed(2)
+            };
+        }
+        
+        // 高亮搜索结果
+        function highlightSearchResults(ballType, ballNumber) {
+            const balls = document.querySelectorAll(`.${ballType}-ball`);
+            balls.forEach(ball => {
+                if (ball.textContent === ballNumber) {
+                    ball.classList.add('highlighted');
+                    highlightedBalls.add(`${ballType}-${ballNumber}`);
+                }
+            });
+        }
+        
+        // 显示搜索结果
+        function displaySearchResults(ballType, ballNumber, results) {
+            const ballTypeText = ballType === 'red' ? '红球' : '蓝球';
+            const resultDiv = document.getElementById('search-result');
+            
+            if (results.totalCount === 0) {
+                resultDiv.innerHTML = `<strong>${ballTypeText} ${parseInt(ballNumber)}</strong> 在历史数据中未出现过`;
+                resultDiv.className = 'search-result warning';
+                return;
+            }
+            
+            const gapText = results.gapCount === 0 ? '本期出现' : `已有 ${results.gapCount} 期未出现`;
+            
+            resultDiv.innerHTML = `
+                <strong>${ballTypeText} ${parseInt(ballNumber)}</strong> 搜索结果：
+                共出现 <strong>${results.totalCount}</strong> 次，
+                出现频率 <strong>${results.frequency}%</strong>，
+                最近一次出现：<strong>${results.lastAppearance}</strong> 期，
+                ${gapText}
+            `;
+            resultDiv.className = 'search-result success';
+        }
+        
+        // 清除搜索
+        function clearSearch() {
+            searchMode = false;
+            searchBallType = '';
+            searchBallNumber = '';
+            
+            // 清空输入框
+            document.getElementById('red-search').value = '';
+            document.getElementById('blue-search').value = '';
+            
+            // 清除高亮
+            clearHighlights();
+            
+            // 清除搜索结果
+            const resultDiv = document.getElementById('search-result');
+            resultDiv.innerHTML = '';
+            resultDiv.className = 'search-result';
+        }
+        
+        // 显示搜索结果信息
+        function showSearchResult(message, type) {
+            const resultDiv = document.getElementById('search-result');
+            resultDiv.innerHTML = message;
+            resultDiv.className = `search-result ${type}`;
+        }
+        
+        // 显示指定页面的数据
+        function displayPage(page) {
+            currentPage = page;
+            const startIndex = (page - 1) * pageSize;
+            const endIndex = Math.min(startIndex + pageSize, allData.length);
+            const pageData = allData.slice(startIndex, endIndex);
+            
+            const tbody = document.getElementById('data-tbody');
+            tbody.innerHTML = '';
+            
+            pageData.forEach(row => {
+                const tr = document.createElement('tr');
+                
+                // 期号
+                const periodTd = document.createElement('td');
+                periodTd.innerHTML = `<span class="period-number">${row.期号}</span>`;
+                tr.appendChild(periodTd);
+                
+                // 星期
+                const weekdayTd = document.createElement('td');
+                weekdayTd.innerHTML = `<span class="weekday">${row.星期}</span>`;
+                tr.appendChild(weekdayTd);
+                
+                // 红球
+                for (let i = 1; i <= 6; i++) {
+                    const redTd = document.createElement('td');
+                    const ballNumber = row[`红球${i}`];
+                    redTd.innerHTML = `<span class="ball red-ball" onclick="highlightBalls('red', '${ballNumber}')">${ballNumber}</span>`;
+                    tr.appendChild(redTd);
+                }
+                
+                // 蓝球
+                const blueTd = document.createElement('td');
+                const blueBallNumber = row.蓝球;
+                blueTd.innerHTML = `<span class="ball blue-ball" onclick="highlightBalls('blue', '${blueBallNumber}')">${blueBallNumber}</span>`;
+                tr.appendChild(blueTd);
+                
+                tbody.appendChild(tr);
+            });
+            
+            updatePagination();
+            updateHighlights();
+        }
+        
+        // 更新分页控件
+        function updatePagination() {
+            document.getElementById('page-info').textContent = `第 ${currentPage} 页，共 ${totalPages} 页`;
+            
+            document.getElementById('first-page').disabled = currentPage === 1;
+            document.getElementById('prev-page').disabled = currentPage === 1;
+            document.getElementById('next-page').disabled = currentPage === totalPages;
+            document.getElementById('last-page').disabled = currentPage === totalPages;
+        }
+        
+        // 跳转到指定页面
+        function goToPage(page) {
+            if (page < 1 || page > totalPages || page === currentPage) {
+                return;
+            }
+            displayPage(page);
+        }
+        
+        // 高亮显示相同号码（点击球号时）
+        function highlightBalls(ballType, ballNumber) {
+            // 清除之前的高亮
+            clearHighlights();
+            
+            // 添加新的高亮
+            const balls = document.querySelectorAll(`.${ballType}-ball`);
+            balls.forEach(ball => {
+                if (ball.textContent === ballNumber) {
+                    ball.classList.add('highlighted');
+                    highlightedBalls.add(`${ballType}-${ballNumber}`);
+                }
+            });
+            
+            // 如果需要，可以滚动到第一个高亮的球
+            const firstHighlighted = document.querySelector('.ball.highlighted');
+            if (firstHighlighted) {
+                firstHighlighted.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        
+        // 清除高亮
+        function clearHighlights() {
+            document.querySelectorAll('.ball.highlighted').forEach(ball => {
+                ball.classList.remove('highlighted');
+            });
+            highlightedBalls.clear();
+        }
+        
+        // 更新高亮状态（在换页时保持高亮）
+        function updateHighlights() {
+            // 如果是搜索模式，重新高亮搜索结果
+            if (searchMode && searchBallType && searchBallNumber) {
+                highlightSearchResults(searchBallType, searchBallNumber);
+            } else {
+                // 普通点击高亮模式
+                highlightedBalls.forEach(ballKey => {
+                    const [ballType, ballNumber] = ballKey.split('-');
+                    const balls = document.querySelectorAll(`.${ballType}-ball`);
+                    balls.forEach(ball => {
+                        if (ball.textContent === ballNumber) {
+                            ball.classList.add('highlighted');
+                        }
+                    });
+                });
+            }
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+        });
+        
+        // 键盘导航
+        document.addEventListener('keydown', function(e) {
+            switch(e.key) {
+                case 'ArrowLeft':
+                    if (currentPage > 1) goToPage(currentPage - 1);
+                    break;
+                case 'ArrowRight':
+                    if (currentPage < totalPages) goToPage(currentPage + 1);
+                    break;
+                case 'Home':
+                    goToPage(1);
+                    break;
+                case 'End':
+                    goToPage(totalPages);
+                    break;
+                case 'Escape':
+                    clearSearch();
+                    break;
+                case 'Enter':
+                    // 检查焦点是否在搜索输入框上
+                    const activeElement = document.activeElement;
+                    if (activeElement.id === 'red-search') {
+                        searchBall('red');
+                    } else if (activeElement.id === 'blue-search') {
+                        searchBall('blue');
+                    }
+                    break;
+            }
+        });
+    </script>
+</body>
+</html>
+
