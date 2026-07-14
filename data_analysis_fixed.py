@@ -9,6 +9,9 @@
 
 import pandas as pd
 import numpy as np
+import matplotlib
+matplotlib.rcParams['font.sans-serif'] = ['PingFang SC', 'Heiti SC', 'STHeiti', 'Arial Unicode MS']
+matplotlib.rcParams['axes.unicode_minus'] = False
 import matplotlib.pyplot as plt
 import seaborn as sns
 import os
@@ -644,15 +647,31 @@ class ShuangseqiuAnalyzer:
             # 创建蓝球DataFrame
             blue_df = pd.DataFrame(blue_data)
             
-            # 计算红球之间的相关性
-            red_correlations = red_df.corr()
+            # 计算红球之间的 Jaccard 相似度
+            red_correlations = pd.DataFrame(index=red_df.columns, columns=red_df.columns)
+            for i, ball_a in enumerate(red_df.columns):
+                for j, ball_b in enumerate(red_df.columns):
+                    if i == j:
+                        red_correlations.loc[ball_a, ball_b] = 1.0
+                    elif i < j:
+                        a = red_df[ball_a].values
+                        b = red_df[ball_b].values
+                        intersection = np.sum(a & b)
+                        union = np.sum(a | b)
+                        jaccard = intersection / union if union > 0 else 0.0
+                        red_correlations.loc[ball_a, ball_b] = jaccard
+                        red_correlations.loc[ball_b, ball_a] = jaccard
             
-            # 计算红球和蓝球之间的相关性
+            # 计算红球和蓝球之间的 Jaccard 相似度
             red_blue_correlations = pd.DataFrame(index=red_df.columns, columns=blue_df.columns)
             for red_ball in red_df.columns:
                 for blue_ball in blue_df.columns:
-                    corr = np.corrcoef(red_df[red_ball], blue_df[blue_ball])[0, 1]
-                    red_blue_correlations.loc[red_ball, blue_ball] = corr
+                    a = red_df[red_ball].values
+                    b = blue_df[blue_ball].values
+                    intersection = np.sum(a & b)
+                    union = np.sum(a | b)
+                    jaccard = intersection / union if union > 0 else 0.0
+                    red_blue_correlations.loc[red_ball, blue_ball] = jaccard
             
             # 保存相关性数据
             red_corr_file = os.path.join(self.analysis_dir, 'red_ball_correlations.csv')
@@ -682,7 +701,7 @@ class ShuangseqiuAnalyzer:
             mask = np.triu(np.ones_like(red_correlations, dtype=bool))
             cmap = sns.diverging_palette(230, 20, as_cmap=True)
             
-            sns.heatmap(red_correlations, mask=mask, cmap=cmap, vmax=.3, center=0,
+            sns.heatmap(red_correlations, mask=mask, cmap='YlOrRd', vmax=0.3, vmin=0,
                         square=True, linewidths=.5, cbar_kws={"shrink": .5})
             
             plt.title('红球号码相关性热图')
@@ -696,7 +715,7 @@ class ShuangseqiuAnalyzer:
             # 红蓝球相关性热图
             plt.figure(figsize=(16, 12))
             
-            sns.heatmap(red_blue_correlations, cmap=cmap, vmax=.3, vmin=-.3, center=0,
+            sns.heatmap(red_blue_correlations, cmap='YlOrRd', vmax=0.3, vmin=0,
                         square=True, linewidths=.5, cbar_kws={"shrink": .5})
             
             plt.title('红球与蓝球相关性热图')
