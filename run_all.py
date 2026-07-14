@@ -25,6 +25,10 @@ if __name__ == "__main__":
     print("\n2. 分析历史数据...")
     run_script("data_analysis_fixed.py", cwd=script_dir)
     
+    # 2.5. 更新动态权重 (重要：基于最新数据回测)
+    print("\n2.5. 更新动态权重...")
+    run_script("algorithm_backtest.py", cwd=script_dir)
+    
     # 3. 生成预测
     print("\n3. 生成预测结果...")
     run_script("prediction_algorithm_final.py", cwd=script_dir)

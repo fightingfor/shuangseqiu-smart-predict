@@ -18,7 +18,7 @@ import json
 import random
 from datetime import datetime
 from collections import Counter
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 
 # 配置日志
 logging.basicConfig(
@@ -51,6 +51,9 @@ class ShuangseqiuPredictor:
         
         # 加载分析结果
         self.load_analysis_results()
+        
+        # 初始化预测参数
+        self.initialize_prediction_params()
     
     def clean_ball_number(self, ball_number):
         """清理球号，确保为两位字符串格式"""
@@ -292,7 +295,128 @@ class ShuangseqiuPredictor:
         except Exception as e:
             logger.error(f"初始化预测参数时出错: {e}")
             return False
-    
+
+    def _get_blue_recent_stats(self, lookback=30):
+        """获取蓝球近期统计：遗漏期数、近期频率"""
+        blue_gaps = {}
+        blue_recent_freq = {}
+        data = self.data.tail(lookback)
+
+        for ball in range(1, 17):
+            ball_str = str(ball).zfill(2)
+            # 遗漏期数
+            appeared = []
+            for i in range(len(data) - 1, -1, -1):
+                if str(int(data.iloc[i]['蓝球'])).zfill(2) == ball_str:
+                    appeared.append(i)
+            gap = (len(data) - 1 - appeared[0]) if appeared else len(data)
+            blue_gaps[ball_str] = gap
+            blue_recent_freq[ball_str] = len(appeared)
+
+        return blue_gaps, blue_recent_freq
+
+    def _select_blue_ball(self, strategy="gap10", exclude=None):
+        """智能蓝球选择（基于回测最优策略）
+        strategy: "gap10" - 遗漏10期策略(最优7.9%), "parity" - 奇偶交替(6.4%),
+                  "cold" - 冷号回补, "hot" - 热号追踪, "avoid" - 避重复
+        """
+        if exclude is None:
+            exclude = set()
+
+        gaps, freqs = self._get_blue_recent_stats(lookback=50)
+
+        candidates = {}
+        for ball_str in gaps:
+            if ball_str in exclude:
+                continue
+            gap = gaps[ball_str]
+            freq = freqs[ball_str]
+
+            if strategy == "gap10":
+                # 遗漏10期策略：选遗漏最接近10的球（回测最优7.9%）
+                score = 1.0 - abs(gap - 10) / 20.0
+                score = max(0.05, score)
+            elif strategy == "parity":
+                # 奇偶交替：选与上期蓝球奇偶相反的球
+                last_blue = int(self.data.iloc[-1]['蓝球'])
+                target_parity = 0 if last_blue % 2 == 1 else 1
+                ball_val = int(ball_str)
+                score = 1.0 if ball_val % 2 == target_parity else 0.1
+            elif strategy == "cold":
+                score = min(gap / 50.0, 1.0)
+            elif strategy == "hot":
+                score = min(freq / 10.0, 1.0)
+            elif strategy == "avoid":
+                # 避重复：排除上期蓝球
+                last_blue = str(int(self.data.iloc[-1]['蓝球'])).zfill(2)
+                score = 0.1 if ball_str == last_blue else 1.0
+            else:
+                score = 1.0
+
+            candidates[ball_str] = score
+
+        if not candidates:
+            return str(random.randint(1, 16)).zfill(2)
+
+        sorted_candidates = sorted(candidates.items(), key=lambda x: x[1], reverse=True)
+        top = sorted_candidates[:8]
+        balls = [b for b, _ in top]
+        weights = [max(s, 0.01) for _, s in top]
+        return random.choices(balls, weights=weights, k=1)[0]
+
+    def _select_red_balls_with_coverage(self, weights_dict, num=6, hot_anchor=True):
+        """红球选择：热号锚定 + 区间覆盖"""
+        all_balls = sorted(weights_dict.keys(), key=lambda x: weights_dict[x], reverse=True)
+
+        if hot_anchor:
+            # 从热号中选 2-3 个作为锚点
+            hot_pool = all_balls[:10]
+            anchor_count = random.randint(2, 3)
+            selected = random.choices(hot_pool,
+                                      weights=[weights_dict[b] for b in hot_pool],
+                                      k=anchor_count)
+            selected = list(dict.fromkeys(selected))  # 去重保序
+        else:
+            selected = []
+
+        # 补充到 6 个，确保区间覆盖
+        zones = {'small': [], 'mid': [], 'large': []}
+        for b in all_balls:
+            if b in selected:
+                continue
+            val = int(b)
+            if val <= 11:
+                zones['small'].append(b)
+            elif val <= 22:
+                zones['mid'].append(b)
+            else:
+                zones['large'].append(b)
+
+        # 目标：每个区间至少 1 个
+        zone_targets = {'small': 1, 'mid': 1, 'large': 1}
+        for zone_name in ['small', 'mid', 'large']:
+            current = sum(1 for b in selected if (int(b) <= 11 if zone_name == 'small'
+                          else int(b) <= 22 if zone_name == 'mid' else True))
+            needed = max(0, zone_targets[zone_name] - current)
+            pool = [b for b in zones[zone_name] if b not in selected]
+            if pool and needed > 0:
+                weights = [weights_dict[b] for b in pool]
+                extra = random.choices(pool, weights=weights, k=min(needed, len(pool)))
+                for b in extra:
+                    if b not in selected:
+                        selected.append(b)
+
+        # 剩余从全部候选中按权重补
+        remaining = [b for b in all_balls if b not in selected]
+        while len(selected) < num and remaining:
+            weights = [weights_dict[b] for b in remaining]
+            chosen = random.choices(remaining, weights=weights, k=1)[0]
+            selected.append(chosen)
+            remaining = [b for b in remaining if b != chosen]
+
+        selected.sort(key=lambda x: int(x))
+        return selected[:num]
+
     def predict_frequency_based(self):
         """基于频率的预测"""
         try:
@@ -316,19 +440,13 @@ class ShuangseqiuPredictor:
             
             # 生成预测结果
             predictions = []
-            for _ in range(5):  # 生成5组预测
-                # 按权重随机选择红球
-                red_balls = []
-                while len(red_balls) < 6:
-                    ball = random.choices(list(red_weights.keys()), weights=list(red_weights.values()), k=1)[0]
-                    if ball not in red_balls:
-                        red_balls.append(ball)
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
+                # 使用热号锚定 + 区间覆盖选择红球
+                red_balls = self._select_red_balls_with_coverage(red_weights, num=6, hot_anchor=True)
                 
-                # 按权重随机选择蓝球
-                blue_ball = random.choices(list(blue_weights.keys()), weights=list(blue_weights.values()), k=1)[0]
-                
-                # 排序红球
-                red_balls.sort(key=lambda x: int(x))
+                # 使用智能蓝球选择
+                blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
                 
                 predictions.append({
                     '红球': red_balls,
@@ -346,53 +464,46 @@ class ShuangseqiuPredictor:
         try:
             # 生成预测结果
             predictions = []
-            for _ in range(5):  # 生成5组预测
-                # 决定连号数量
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
                 consecutive_count = random.choices(
                     list(self.consecutive_weights.keys()),
                     weights=list(self.consecutive_weights.values()),
                     k=1
                 )[0]
-                # 确保连号数量是整数
                 consecutive_count = int(consecutive_count)
                 
-                # 生成符合连号数量的红球组合
                 red_balls = []
                 if consecutive_count > 0:
-                    # 随机选择起始连号
                     start = random.randint(1, 33 - consecutive_count)
-                    for i in range(consecutive_count + 1):
-                        red_balls.append(str(start + i).zfill(2))
+                    for j in range(consecutive_count + 1):
+                        red_balls.append(str(start + j).zfill(2))
                 
-                # 补充剩余红球
                 while len(red_balls) < 6:
                     ball = str(random.randint(1, 33)).zfill(2)
-                    if ball not in red_balls and not any(abs(int(ball) - int(b)) == 1 for b in red_balls):
-                        red_balls.append(ball)
+                    if ball not in red_balls:
+                        if consecutive_count > 0:
+                            red_balls.append(ball)
+                        elif not any(abs(int(ball) - int(b)) == 1 for b in red_balls):
+                            red_balls.append(ball)
                 
-                # 确保和值在合理范围内
                 sum_value = sum(int(ball) for ball in red_balls)
                 attempts = 0
                 while (sum_value < self.sum_mean - 2 * self.sum_std or sum_value > self.sum_mean + 2 * self.sum_std) and attempts < 10:
-                    # 替换一个红球
                     if sum_value < self.sum_mean - 2 * self.sum_std:
-                        # 需要增加和值，替换最小的非连号球
                         non_consecutive = [b for b in red_balls if not any(abs(int(b) - int(other)) == 1 for other in red_balls)]
                         if non_consecutive:
                             min_ball = min(non_consecutive, key=lambda x: int(x))
                             red_balls.remove(min_ball)
-                            # 选择一个较大的球
                             new_ball = str(random.randint(max(int(min_ball) + 5, 1), 33)).zfill(2)
                             while new_ball in red_balls:
                                 new_ball = str(random.randint(max(int(min_ball) + 1, 1), 33)).zfill(2)
                             red_balls.append(new_ball)
                     else:
-                        # 需要减少和值，替换最大的非连号球
                         non_consecutive = [b for b in red_balls if not any(abs(int(b) - int(other)) == 1 for other in red_balls)]
                         if non_consecutive:
                             max_ball = max(non_consecutive, key=lambda x: int(x))
                             red_balls.remove(max_ball)
-                            # 选择一个较小的球
                             new_ball = str(random.randint(1, min(int(max_ball) - 1, 33))).zfill(2)
                             while new_ball in red_balls:
                                 new_ball = str(random.randint(1, min(int(max_ball) - 1, 33))).zfill(2)
@@ -401,30 +512,7 @@ class ShuangseqiuPredictor:
                     sum_value = sum(int(ball) for ball in red_balls)
                     attempts += 1
                 
-                # 随机选择蓝球，考虑区间和奇偶分布
-                blue_zone = random.choices(
-                    list(self.blue_zone_weights.keys()),
-                    weights=list(self.blue_zone_weights.values()),
-                    k=1
-                )[0]
-                
-                blue_parity = random.choices(
-                    list(self.blue_parity_weights.keys()),
-                    weights=list(self.blue_parity_weights.values()),
-                    k=1
-                )[0]
-                
-                if blue_zone == 'front':
-                    blue_range = range(1, 9)
-                else:
-                    blue_range = range(9, 17)
-                
-                if blue_parity == 'odd':
-                    blue_candidates = [str(i).zfill(2) for i in blue_range if i % 2 == 1]
-                else:
-                    blue_candidates = [str(i).zfill(2) for i in blue_range if i % 2 == 0]
-                
-                blue_ball = random.choice(blue_candidates)
+                blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
                 
                 # 排序红球
                 red_balls.sort(key=lambda x: int(x))
@@ -463,32 +551,27 @@ class ShuangseqiuPredictor:
             
             # 生成预测结果
             predictions = []
-            for _ in range(5):  # 生成5组预测
-                # 决定连号数量
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
                 consecutive_count = random.choices(
                     list(self.consecutive_weights.keys()),
                     weights=list(self.consecutive_weights.values()),
                     k=1
                 )[0]
-                # 确保连号数量是整数
                 consecutive_count = int(consecutive_count)
                 
-                # 生成符合连号数量的红球组合，优先选择高频号码
                 red_balls = []
+                sorted_red_balls = sorted(red_weights.keys(), key=lambda x: red_weights[x], reverse=True)
                 if consecutive_count > 0:
-                    # 按频率排序的红球
-                    sorted_red_balls = sorted(red_weights.keys(), key=lambda x: red_weights[x], reverse=True)
                     
-                    # 尝试从高频号码中找连号
                     found = False
-                    for i in range(len(sorted_red_balls) - consecutive_count):
-                        start_ball = sorted_red_balls[i]
+                    for j in range(len(sorted_red_balls) - consecutive_count):
+                        start_ball = sorted_red_balls[j]
                         start_num = int(start_ball)
                         
-                        # 检查是否有连续的号码
                         consecutive_balls = [start_ball]
-                        for j in range(1, consecutive_count + 1):
-                            next_ball = str(start_num + j).zfill(2)
+                        for k in range(1, consecutive_count + 1):
+                            next_ball = str(start_num + k).zfill(2)
                             if next_ball in red_weights:
                                 consecutive_balls.append(next_ball)
                         
@@ -497,37 +580,36 @@ class ShuangseqiuPredictor:
                             found = True
                             break
                     
-                    # 如果没找到合适的连号，随机生成
                     if not found:
                         start = random.randint(1, 33 - consecutive_count)
-                        for i in range(consecutive_count + 1):
-                            red_balls.append(str(start + i).zfill(2))
+                        for j in range(consecutive_count + 1):
+                            red_balls.append(str(start + j).zfill(2))
                 
-                # 补充剩余红球，优先选择高频号码
-                sorted_red_balls = sorted(red_weights.keys(), key=lambda x: red_weights[x], reverse=True)
-                for ball in sorted_red_balls:
-                    if ball not in red_balls and len(red_balls) < 6:
-                        red_balls.append(ball)
+                remaining_slots = 6 - len(red_balls)
+                if remaining_slots > 0:
+                    available_balls = [b for b in red_weights.keys() if b not in red_balls]
+                    available_weights = [red_weights[b] for b in available_balls]
+                    sampled = random.choices(available_balls, weights=available_weights, k=remaining_slots)
+                    for ball in sampled:
+                        if ball not in red_balls:
+                            red_balls.append(ball)
+                    while len(red_balls) < 6:
+                        extra = random.choice([b for b in available_balls if b not in red_balls])
+                        red_balls.append(extra)
                 
-                # 确保和值在合理范围内
                 sum_value = sum(int(ball) for ball in red_balls)
                 attempts = 0
                 while (sum_value < self.sum_mean - 2 * self.sum_std or sum_value > self.sum_mean + 2 * self.sum_std) and attempts < 10:
-                    # 替换一个红球
                     if sum_value < self.sum_mean - 2 * self.sum_std:
-                        # 需要增加和值，替换最小的球
                         min_ball = min(red_balls, key=lambda x: int(x))
                         red_balls.remove(min_ball)
-                        # 选择一个较大的高频球
                         for ball in sorted_red_balls:
                             if int(ball) > int(min_ball) and ball not in red_balls:
                                 red_balls.append(ball)
                                 break
                     else:
-                        # 需要减少和值，替换最大的球
                         max_ball = max(red_balls, key=lambda x: int(x))
                         red_balls.remove(max_ball)
-                        # 选择一个较小的高频球
                         for ball in sorted_red_balls:
                             if int(ball) < int(max_ball) and ball not in red_balls:
                                 red_balls.append(ball)
@@ -536,8 +618,7 @@ class ShuangseqiuPredictor:
                     sum_value = sum(int(ball) for ball in red_balls)
                     attempts += 1
                 
-                # 按权重随机选择蓝球
-                blue_ball = random.choices(list(blue_weights.keys()), weights=list(blue_weights.values()), k=1)[0]
+                blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
                 
                 # 排序红球
                 red_balls.sort(key=lambda x: int(x))
@@ -553,76 +634,185 @@ class ShuangseqiuPredictor:
             logger.error(f"混合预测时出错: {e}")
             return []
     
+    def _build_ml_features(self, data, lookback=50):
+        """构建机器学习特征矩阵（向量化版本）"""
+        n_samples = len(data)
+        if n_samples < lookback + 2:
+            return None, None, None
+
+        red_cols = [f'红球{i}' for i in range(1, 7)]
+        blue_col = '蓝球'
+
+        # 预计算红球出现矩阵 (n_samples, 33)
+        red_matrix = np.zeros((n_samples, 33), dtype=np.int8)
+        for i in range(n_samples):
+            for c in red_cols:
+                ball = int(data.iloc[i][c]) - 1
+                red_matrix[i, ball] = 1
+
+        # 预计算蓝球出现矩阵 (n_samples, 16)
+        blue_matrix = np.zeros((n_samples, 16), dtype=np.int8)
+        for i in range(n_samples):
+            ball = int(data.iloc[i][blue_col]) - 1
+            blue_matrix[i, ball] = 1
+
+        # 上期红球集合（用于邻号特征）
+        last_reds_per_step = []
+        for i in range(n_samples):
+            reds = set()
+            for c in red_cols:
+                reds.add(int(data.iloc[i][c]))
+            last_reds_per_step.append(reds)
+
+        # 上期统计特征
+        last_sums = np.zeros(n_samples)
+        last_odds = np.zeros(n_samples, dtype=np.int8)
+        last_smalls = np.zeros(n_samples, dtype=np.int8)
+        last_mids = np.zeros(n_samples, dtype=np.int8)
+        last_larges = np.zeros(n_samples, dtype=np.int8)
+        for i in range(n_samples):
+            row = data.iloc[i]
+            vals = [int(row[c]) for c in red_cols]
+            last_sums[i] = sum(vals)
+            last_odds[i] = sum(1 for v in vals if v % 2 == 1)
+            last_smalls[i] = sum(1 for v in vals if 1 <= v <= 11)
+            last_mids[i] = sum(1 for v in vals if 12 <= v <= 22)
+            last_larges[i] = sum(1 for v in vals if 23 <= v <= 33)
+
+        feature_rows = []
+        red_labels = []
+        blue_labels = []
+
+        for t in range(lookback, n_samples):
+            start = t - lookback
+            window_red = red_matrix[start:t]
+            window_blue = blue_matrix[start:t]
+
+            features = []
+
+            # 遗漏期数：对每个球，找最近一次出现的位置
+            for ball in range(33):
+                col = window_red[:, ball]
+                appeared = np.where(col == 1)[0]
+                gap = (lookback - 1 - appeared[-1]) if len(appeared) > 0 else lookback
+                features.append(gap)
+
+            # 近10期出现次数
+            recent10 = window_red[-10:] if lookback >= 10 else window_red
+            counts10 = recent10.sum(axis=0)
+            features.extend(counts10.tolist())
+
+            # 近30期出现次数
+            recent30 = window_red[-30:] if lookback >= 30 else window_red
+            counts30 = recent30.sum(axis=0)
+            features.extend(counts30.tolist())
+
+            # 近50期出现次数
+            counts50 = window_red.sum(axis=0)
+            features.extend(counts50.tolist())
+
+            # 邻号特征
+            last_reds = last_reds_per_step[t - 1]
+            for ball in range(1, 34):
+                is_neighbor = 1 if any(abs(ball - lr) == 1 for lr in last_reds) else 0
+                features.append(is_neighbor)
+
+            # 上期统计特征
+            features.append(last_sums[t - 1])
+            features.append(last_odds[t - 1])
+            features.append(last_smalls[t - 1])
+            features.append(last_mids[t - 1])
+            features.append(last_larges[t - 1])
+
+            feature_rows.append(features)
+
+            # 标签
+            red_labels.append(red_matrix[t].tolist())
+            blue_labels.append(blue_matrix[t].tolist())
+
+        return np.array(feature_rows), np.array(red_labels), np.array(blue_labels)
+
     def predict_machine_learning(self):
-        """基于机器学习的预测"""
+        """基于机器学习的预测（使用真实特征）"""
         try:
-            # 准备训练数据
-            X = []
-            y_red = [[] for _ in range(6)]
-            y_blue = []
-            
-            # 使用最近100期数据进行训练
-            recent_data = self.data.tail(min(100, len(self.data)))
-            
-            for i, (_, row) in enumerate(recent_data.iterrows()):
-                # 特征：期号
-                features = [i]
-                X.append(features)
-                
-                # 标签：红球和蓝球
-                for j in range(6):
-                    # 确保球号是整数
-                    y_red[j].append(int(row[f'红球{j+1}']))
-                
-                # 确保球号是整数
-                y_blue.append(int(row['蓝球']))
-            
-            # 训练模型
+            data = self.data.copy()
+            for i in range(1, 7):
+                data[f'红球{i}'] = data[f'红球{i}'].astype(int)
+            data['蓝球'] = data['蓝球'].astype(int)
+
+            X, y_red, y_blue = self._build_ml_features(data, lookback=50)
+
+            if X is None or len(X) < 10:
+                logger.warning("训练数据不足，回退到频率预测")
+                return self.predict_frequency_based()
+
+            logger.info(f"ML特征矩阵: {X.shape}, 红球标签: {y_red.shape}")
+
+            # 训练红球模型（每个号码一个二分类器）
             red_models = []
-            for j in range(6):
-                model = RandomForestRegressor(n_estimators=10, random_state=None) # 确保每次训练都不同
-                model.fit(X, y_red[j])
+            for ball_idx in range(33):
+                model = RandomForestClassifier(
+                    n_estimators=30, max_depth=6, random_state=42, n_jobs=-1
+                )
+                model.fit(X, y_red[:, ball_idx])
                 red_models.append(model)
-            
-            blue_model = RandomForestRegressor(n_estimators=10)
-            blue_model.fit(X, y_blue)            
-            # 生成预测结果
+
+            # 训练蓝球模型
+            blue_models = []
+            for ball_idx in range(16):
+                model = RandomForestClassifier(
+                    n_estimators=30, max_depth=6, random_state=42, n_jobs=-1
+                )
+                model.fit(X, y_blue[:, ball_idx])
+                blue_models.append(model)
+
+            # 用最后一行特征预测下一期
+            last_features = X[-1:]
+
+            red_probs = []
+            for ball_idx in range(33):
+                prob = red_models[ball_idx].predict_proba(last_features)[0]
+                red_probs.append((ball_idx + 1, prob[1] if len(prob) > 1 else 0))
+
+            blue_probs = []
+            for ball_idx in range(16):
+                prob = blue_models[ball_idx].predict_proba(last_features)[0]
+                blue_probs.append((ball_idx + 1, prob[1] if len(prob) > 1 else 0))
+
+            # 按概率排序
+            red_probs.sort(key=lambda x: x[1], reverse=True)
+            blue_probs.sort(key=lambda x: x[1], reverse=True)
+
             predictions = []
-            for _ in range(5):  # 生成5组预测
-                # 预测特征：下一期
-                next_features = [[len(recent_data)]]
-                
-                # 预测红球
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
+                top_reds = red_probs[:15]
                 red_balls = []
-                for j in range(6):
-                    # 预测值加上一些随机性
-                    pred = int(round(red_models[j].predict(next_features)[0]))
-                    pred = max(1, min(33, pred + random.randint(-3, 3)))
-                    
-                    # 确保不重复
-                    while str(pred).zfill(2) in red_balls:
-                        pred = random.randint(1, 33)
-                    
-                    red_balls.append(str(pred).zfill(2))
-                
-                # 预测蓝球
-                pred_blue = int(round(blue_model.predict(next_features)[0]))
-                pred_blue = max(1, min(16, pred_blue + random.randint(-2, 2)))
-                blue_ball = str(pred_blue).zfill(2)
-                
-                # 排序红球
+                pool = [(str(b).zfill(2), p) for b, p in top_reds]
+                while len(red_balls) < 6:
+                    balls = [b for b, _ in pool]
+                    weights = [max(w, 0.001) for _, w in pool]
+                    chosen = random.choices(balls, weights=weights, k=1)[0]
+                    if chosen not in red_balls:
+                        red_balls.append(chosen)
+                    pool = [(b, w) for b, w in pool if b != chosen]
+
+                blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
+
                 red_balls.sort(key=lambda x: int(x))
-                
+
                 predictions.append({
                     '红球': red_balls,
                     '蓝球': blue_ball,
                     '预测方法': '基于机器学习预测'
                 })
-            
+
             return predictions
         except Exception as e:
             logger.error(f"基于机器学习的预测时出错: {e}")
-            return []
+            import traceback
+            traceback.print_exc()
+            return self.predict_frequency_based()
     
     def predict_correlation_based(self):
         """基于相关性的预测"""
@@ -639,68 +829,36 @@ class ShuangseqiuPredictor:
             
             # 生成预测结果
             predictions = []
-            for _ in range(5):  # 生成5组预测
-                # 选择第一个红球，按频率权重
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
                 red_balls = []
                 first_ball = random.choices(list(red_weights.keys()), weights=list(red_weights.values()), k=1)[0]
                 red_balls.append(first_ball)
                 
-                # 选择剩余红球，考虑相关性
                 while len(red_balls) < 6:
-                    # 计算每个候选球与已选球的平均相关性
                     correlations = {}
                     for ball in red_weights.keys():
                         if ball not in red_balls:
-                            # 计算与已选球的平均相关性
                             corr_sum = 0
                             for selected in red_balls:
-                                # 确保球号是正确的格式
                                 selected_clean = self.clean_ball_number(selected)
                                 ball_clean = self.clean_ball_number(ball)
                                 
-                                # 检查索引是否存在
                                 if selected_clean in self.red_correlations.index and ball_clean in self.red_correlations.columns:
                                     corr = float(self.red_correlations.loc[selected_clean, ball_clean])
-                                    corr_sum += abs(corr)  # 使用绝对值，因为我们希望选择相关性低的球
+                                    corr_sum += abs(corr)
                             
                             avg_corr = corr_sum / len(red_balls)
                             correlations[ball] = avg_corr
                     
-                    # 按相关性排序，优先选择相关性低的球
                     sorted_balls = sorted(correlations.keys(), key=lambda x: correlations[x])
                     
-                    # 从相关性最低的前10个球中随机选择一个，加入权重考虑
                     candidates = sorted_balls[:min(10, len(sorted_balls))]
                     weights = [red_weights[ball] for ball in candidates]
                     next_ball = random.choices(candidates, weights=weights, k=1)[0]
                     red_balls.append(next_ball)
                 
-                # 选择蓝球，考虑与红球的相关性
-                blue_correlations = {}
-                for blue_ball in self.blue_freq_df['蓝球号码'].astype(str):
-                    # 确保球号是两位字符串
-                    blue_ball_clean = self.clean_ball_number(blue_ball)
-                    
-                    # 计算与已选红球的平均相关性
-                    corr_sum = 0
-                    for red_ball in red_balls:
-                        # 确保球号是正确的格式
-                        red_ball_clean = self.clean_ball_number(red_ball)
-                        
-                        # 检查索引是否存在
-                        if red_ball_clean in self.red_blue_correlations.index and blue_ball_clean in self.red_blue_correlations.columns:
-                            corr = float(self.red_blue_correlations.loc[red_ball_clean, blue_ball_clean])
-                            corr_sum += abs(corr)
-                    
-                    avg_corr = corr_sum / len(red_balls)
-                    blue_correlations[blue_ball_clean] = avg_corr
-                
-                # 按相关性排序，优先选择相关性适中的球
-                sorted_blues = sorted(blue_correlations.keys(), key=lambda x: abs(blue_correlations[x] - 0.1))
-                
-                # 从相关性适中的前5个球中随机选择一个
-                blue_candidates = sorted_blues[:min(5, len(sorted_blues))]
-                blue_ball = random.choice(blue_candidates)
+                blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
                 
                 # 排序红球
                 red_balls.sort(key=lambda x: int(x))
@@ -716,66 +874,131 @@ class ShuangseqiuPredictor:
             logger.error(f"基于相关性的预测时出错: {e}")
             return []
     
-    def predict_ensemble(self, all_predictions):
-        """集成预测"""
+    def predict_ensemble(self, all_predictions, weights=None):
+        """集成预测（使用动态权重进行加权投票）"""
         try:
-            # 统计所有预测结果中出现的组合
-            combinations = []
-            for method_predictions in all_predictions:
-                for pred in method_predictions:
-                    red_str = ' '.join(pred['红球'])
-                    blue_str = pred['蓝球']
-                    combinations.append((red_str, blue_str))
+            # 如果没有提供权重，从权重文件加载
+            if weights is None:
+                weights = self.load_algorithm_weights()
             
-            # 计算每个组合的出现次数
-            combination_counts = Counter(combinations)
-            
-            # 选择出现次数最多的5个组合
-            top_combinations = combination_counts.most_common(5)
-            
-            # 生成预测结果
+            logger.info(f"集成预测 - 使用权重: {weights}")
+
+            # 统计每个红球号码在各算法中的 weighted 投票数
+            red_votes = Counter()
+            blue_votes = Counter()
+            total_weight = 0
+
+            # 假设 all_predictions 是字典格式，键是算法名称，值是该算法的预测结果
+            # 如果是列表格式，使用默认权重
+            if isinstance(all_predictions, dict):
+                for algorithm, method_predictions in all_predictions.items():
+                    weight = weights.get(algorithm, 1.0)
+                    total_weight += weight
+                    
+                    for pred in method_predictions:
+                        for ball in pred['红球']:
+                            red_votes[ball] += weight
+                        blue_votes[pred['蓝球']] += weight
+            elif isinstance(all_predictions, list):
+                # 兼容旧格式使用默认权重
+                equal_weight = 1.0 / len(all_predictions) if all_predictions else 1.0
+                for method_predictions in all_predictions:
+                    for pred in method_predictions:
+                        total_weight += equal_weight
+                        for ball in pred['红球']:
+                            red_votes[ball] += equal_weight
+                        blue_votes[pred['蓝球']] += equal_weight
+
+            if total_weight == 0:
+                logger.warning("集成预测：无有效预测结果")
+                return []
+
+            # 归一化权重
+            for ball in red_votes:
+                red_votes[ball] = red_votes[ball] / total_weight
+            for ball in blue_votes:
+                blue_votes[ball] = blue_votes[ball] / total_weight
+
+            # 按得票数排序
+            red_ranked = red_votes.most_common()
+            blue_ranked = blue_votes.most_common()
+
+            logger.info(f"集成投票: 红球候选 {len(red_ranked)} 个, 蓝球候选 {len(blue_ranked)} 个")
+            if red_ranked:
+                logger.info(f"红球加权排名前5: {red_ranked[:5]}")
+            if blue_ranked:
+                logger.info(f"蓝球加权排名前3: {blue_ranked[:3]}")
+
             predictions = []
-            for (red_str, blue_str), count in top_combinations:
-                red_balls = red_str.split()
-                weight = count / len(combinations)
-                
+            blue_strategies = ["gap10", "parity", "cold", "hot", "avoid"]
+            for i in range(5):
+                top_reds = red_ranked[:15]
+                red_balls = []
+                pool = list(top_reds)
+                while len(red_balls) < 6 and pool:
+                    balls = [b for b, _ in pool]
+                    weights_red = [max(w, 0.001) for _, w in pool]
+                    chosen = random.choices(balls, weights=weights_red, k=1)[0]
+                    if chosen not in red_balls:
+                        red_balls.append(chosen)
+                    pool = [(b, w) for b, w in pool if b != chosen]
+
+                if len(red_balls) < 6:
+                    remaining = [b for b, _ in red_ranked if b not in red_balls]
+                    while len(red_balls) < 6 and remaining:
+                        red_balls.append(random.choice(remaining))
+                        remaining = [b for b in remaining if b not in red_balls]
+
+                # 使用加权投票结果选择蓝球
+                if blue_ranked:
+                    top_blues = blue_ranked[:5]
+                    blue_balls = [b for b, _ in top_blues]
+                    blue_weights = [max(w, 0.001) for _, w in top_blues]
+                    blue_ball = random.choices(blue_balls, weights=blue_weights, k=1)[0]
+                else:
+                    # 如果没有蓝球投票结果，使用备用策略
+                    blue_ball = self._select_blue_ball(strategy=blue_strategies[i])
+
+                red_balls.sort(key=lambda x: int(x))
+
                 predictions.append({
                     '红球': red_balls,
-                    '蓝球': blue_str,
-                    '预测方法': '集成预测',
-                    '权重': weight
+                    '蓝球': blue_ball,
+                    '预测方法': '集成预测(动态权重)'
                 })
-            
-            # 如果组合数不足5个，补充随机预测
-            while len(predictions) < 5:
-                # 随机选择一种预测方法的结果
-                method_idx = random.randint(0, len(all_predictions) - 1)
-                if len(all_predictions[method_idx]) > 0:
-                    pred_idx = random.randint(0, len(all_predictions[method_idx]) - 1)
-                    pred = all_predictions[method_idx][pred_idx]
-                    
-                    red_str = ' '.join(pred['红球'])
-                    blue_str = pred['蓝球']
-                    
-                    # 检查是否已存在
-                    exists = False
-                    for p in predictions:
-                        if ' '.join(p['红球']) == red_str and p['蓝球'] == blue_str:
-                            exists = True
-                            break
-                    
-                    if not exists:
-                        predictions.append({
-                            '红球': pred['红球'],
-                            '蓝球': pred['蓝球'],
-                            '预测方法': '集成预测',
-                            '权重': 0.01
-                        })
-            
+
             return predictions
         except Exception as e:
             logger.error(f"集成预测时出错: {e}")
+            import traceback
+            traceback.print_exc()
             return []
+
+    def load_algorithm_weights(self):
+        """加载算法权重，如果文件不存在则返回默认等权重"""
+        try:
+            weight_file = "backtest_results/suggested_weights.json"
+            if os.path.exists(weight_file):
+                with open(weight_file, 'r', encoding='utf-8') as f:
+                    weights = json.load(f)
+                logger.info(f"已加载算法权重: {weights}")
+                return weights
+            else:
+                logger.warning("权重文件不存在，使用默认等权重")
+                return {
+                    'frequency': 0.25,
+                    'pattern': 0.25,
+                    'hybrid': 0.25,
+                    'correlation': 0.25
+                }
+        except Exception as e:
+            logger.warning(f"加载权重文件失败，使用默认等权重: {e}")
+            return {
+                'frequency': 0.25,
+                'pattern': 0.25,
+                'hybrid': 0.25,
+                'correlation': 0.25
+            }
     
     def save_predictions(self, predictions, method_name):
         """保存预测结果 - 维护历史和当前两个文件"""
@@ -805,7 +1028,7 @@ class ShuangseqiuPredictor:
             history_file = os.path.join(self.prediction_dir, f"{method_name}_历史.csv")
             
             # 如果当前文件存在，将其追加到历史文件
-            if os.path.exists(current_file):
+            if os.path.exists(current_file) and os.path.getsize(current_file) > 0:
                 try:
                     old_current_df = pd.read_csv(current_file)
                     
@@ -1097,14 +1320,20 @@ class ShuangseqiuPredictor:
         corr_predictions = self.predict_correlation_based()
         self.save_predictions(corr_predictions, "基于相关性预测")
         
-        # 集成预测
-        logger.info("执行集成预测...")
-        all_predictions = [freq_predictions, pattern_predictions, hybrid_predictions, ml_predictions, corr_predictions]
-        ensemble_predictions = self.predict_ensemble(all_predictions)
-        self.save_predictions(ensemble_predictions, "集成预测")
+        # 集成预测 - 使用字典格式传递预测结果
+        logger.info("执行集成预测(动态权重)...")
+        all_predictions_dict = {
+            'frequency': freq_predictions,
+            'pattern': pattern_predictions,
+            'hybrid': hybrid_predictions,
+            'correlation': corr_predictions
+        }
+        ensemble_predictions = self.predict_ensemble(all_predictions_dict)
+        self.save_predictions(ensemble_predictions, "集成预测_动态权重")
         
-        # 分析预测结果
-        analysis_results = self.analyze_predictions(all_predictions + [ensemble_predictions])
+        # 分析预测结果 - 转换为列表格式进行分析
+        all_predictions_list = [freq_predictions, pattern_predictions, hybrid_predictions, corr_predictions, ensemble_predictions]
+        analysis_results = self.analyze_predictions(all_predictions_list)
         
         # 生成预测报告
         self.generate_prediction_report(analysis_results)
