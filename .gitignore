@@ -1,0 +1,33 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Log files
+*.log
+web/server.log
+
+# Temporary debugging and testing scripts
+short_comparison.py
+simple_test.py
+test_accuracy_comparison.py
+test_e2e.py
+test_ensemble_fix.py
+test_hybrid_fix.py
+test_ml_fix.py
+debug_ensemble.py
+final_test.py
+backtest.py
+backtest_blue.py
+
+# Raw backtest details and temporary execution results
+backtest_results/backtest_results_*.json
+backtest_results/backtest_summary_*.csv
+lottery_check_results/
+comparison_results/
