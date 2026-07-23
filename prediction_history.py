@@ -164,25 +164,32 @@ class PredictionHistoryManager:
             
             logger.info(f"找到 {len(uncompared)} 条未比对的预测记录")
             
-            # 对每条预测记录进行比对
+            # Compare each prediction record
             for idx, row in uncompared.iterrows():
-                # 解析预测的红球和蓝球
-                pred_red_balls = row['红球'].split()
-                pred_blue_ball = row['蓝球']
+                # Safely parse predicted red and blue balls
+                red_val = row.get('红球')
+                blue_val = row.get('蓝球')
+                if pd.isna(red_val) or pd.isna(blue_val):
+                    logger.warning(f"Skipping invalid prediction record at index {idx} with empty balls")
+                    continue
                 
-                # 计算红球命中数和具体命中的号码
+                pred_red_balls = str(red_val).split()
+                pred_blue_ball = str(blue_val).strip()
+                
+                # Calculate red hits
                 red_hits_set = set(pred_red_balls) & set(lottery_result['红球'])
                 red_hits = len(red_hits_set)
                 red_hits_numbers = sorted(list(red_hits_set))
                 
-                # 计算蓝球命中
+                # Calculate blue hits
                 blue_hit = 1 if pred_blue_ball == lottery_result['蓝球'] else 0
                 blue_hits_numbers = [pred_blue_ball] if blue_hit else []
                 
-                # 判断奖级
+                # Determine prize level
                 prize_level = self.determine_prize_level(red_hits, blue_hit)
                 
-                # 更新记录                df.loc[idx, '开奖期号'] = str(lottery_result['期号'])
+                # Update records
+                df.loc[idx, '开奖期号'] = str(lottery_result['期号'])
                 df.loc[idx, '开奖红球'] = ' '.join(lottery_result['红球'])
                 df.loc[idx, '开奖蓝球'] = str(lottery_result['蓝球'])
                 df.loc[idx, '蓝球命中号码'] = ' '.join(blue_hits_numbers) if blue_hits_numbers else ''
@@ -227,9 +234,14 @@ class PredictionHistoryManager:
             detailed_results = []
             
             for _, row in compared_predictions.iterrows():
-                # 重新计算详细的命中信息
-                pred_red_balls = row['红球'].split()
-                pred_blue_ball = row['蓝球']
+                # Re-calculate detailed hit info safely
+                red_val = row.get('红球')
+                blue_val = row.get('蓝球')
+                if pd.isna(red_val) or pd.isna(blue_val):
+                    continue
+                
+                pred_red_balls = str(red_val).split()
+                pred_blue_ball = str(blue_val).strip()
                 
                 # 计算红球命中数和具体命中的号码
                 red_hits_set = set(pred_red_balls) & set(lottery_result['红球'])

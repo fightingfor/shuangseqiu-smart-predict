@@ -1,10 +1,12 @@
 import subprocess
 import datetime
 import os
+import sys
 
 def run_script(script_name, cwd=None):
     print(f"Running {script_name}...")
-    process = subprocess.run(["python3", script_name], capture_output=True, text=True, cwd=cwd)
+    # Use sys.executable to run with the current Python interpreter environment (e.g. venv)
+    process = subprocess.run([sys.executable, script_name], capture_output=True, text=True, cwd=cwd)
     print(process.stdout)
     if process.stderr:
         print(f"Error in {script_name}:\n{process.stderr}")
