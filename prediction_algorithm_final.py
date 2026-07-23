@@ -1172,11 +1172,11 @@ class ShuangseqiuPredictor:
 
 """
             
-            # 添加各种预测方法的结果
-            methods = ['基于频率预测', '基于模式预测', '混合预测', '基于机器学习预测', '基于相关性预测', '集成预测']
+            # Add results for each prediction method
+            methods = ['基于频率预测', '基于模式预测', '混合预测', '基于机器学习预测', '基于相关性预测', '集成预测_动态权重']
             
             for method in methods:
-                # 读取当前预测文件（新的文件名格式）
+                # Read current prediction file (new filename format)
                 file_path = os.path.join(self.prediction_dir, f"{method}_当前.csv")
                 if os.path.exists(file_path):
                     try:
