@@ -2192,3 +2192,43 @@
 2026-07-23 16:43:50,210 - INFO - 相关性分析完成，结果已保存至 analysis_results/red_ball_correlations.csv 和 analysis_results/red_blue_correlations.csv
 2026-07-23 16:43:50,219 - ERROR - 相关性可视化时出错: Image data of dtype object cannot be converted to float
 2026-07-23 16:43:50,222 - INFO - 分析报告已生成: analysis_results/analysis_report.md
+2026-07-23 16:50:37,628 - INFO - 使用数据文件: data/ssq_history.csv
+2026-07-23 16:50:37,631 - INFO - 成功加载数据，共 2041 条记录
+2026-07-23 16:50:37,637 - INFO - 数据预处理完成
+2026-07-23 16:50:37,639 - INFO - 频率分析完成，结果已保存至 analysis_results/red_ball_frequency.csv 和 analysis_results/blue_ball_frequency.csv
+2026-07-23 16:50:37,765 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:37,768 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:37,859 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:37,861 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:37,907 - INFO - 频率可视化完成，图表已保存
+2026-07-23 16:50:37,939 - INFO - 分布分析完成，结果已保存至 analysis_results/number_distribution.csv
+2026-07-23 16:50:38,090 - INFO - 分布可视化完成，图表已保存
+2026-07-23 16:50:38,119 - INFO - 连号分析完成，结果已保存至 analysis_results/consecutive_numbers.csv
+2026-07-23 16:50:38,129 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:38,131 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:50:38,164 - INFO - 连号可视化完成，图表已保存
+2026-07-23 16:50:38,192 - INFO - 和值统计完成，结果已保存至 analysis_results/sum_statistics.csv
+2026-07-23 16:50:38,256 - INFO - 和值可视化完成，图表已保存
+2026-07-23 16:50:38,355 - INFO - 相关性分析完成，结果已保存至 analysis_results/red_ball_correlations.csv 和 analysis_results/red_blue_correlations.csv
+2026-07-23 16:50:38,365 - ERROR - 相关性可视化时出错: Image data of dtype object cannot be converted to float
+2026-07-23 16:50:38,368 - INFO - 分析报告已生成: analysis_results/analysis_report.md
+2026-07-23 16:52:00,247 - INFO - 使用数据文件: data/ssq_history.csv
+2026-07-23 16:52:00,250 - INFO - 成功加载数据，共 2041 条记录
+2026-07-23 16:52:00,254 - INFO - 数据预处理完成
+2026-07-23 16:52:00,256 - INFO - 频率分析完成，结果已保存至 analysis_results/red_ball_frequency.csv 和 analysis_results/blue_ball_frequency.csv
+2026-07-23 16:52:00,345 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,347 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,434 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,435 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,479 - INFO - 频率可视化完成，图表已保存
+2026-07-23 16:52:00,511 - INFO - 分布分析完成，结果已保存至 analysis_results/number_distribution.csv
+2026-07-23 16:52:00,667 - INFO - 分布可视化完成，图表已保存
+2026-07-23 16:52:00,697 - INFO - 连号分析完成，结果已保存至 analysis_results/consecutive_numbers.csv
+2026-07-23 16:52:00,706 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,707 - INFO - Using categorical units to plot a list of strings that are all parsable as floats or dates. If these strings should be plotted as numbers, cast to the appropriate data type before plotting.
+2026-07-23 16:52:00,739 - INFO - 连号可视化完成，图表已保存
+2026-07-23 16:52:00,769 - INFO - 和值统计完成，结果已保存至 analysis_results/sum_statistics.csv
+2026-07-23 16:52:00,852 - INFO - 和值可视化完成，图表已保存
+2026-07-23 16:52:00,923 - INFO - 相关性分析完成，结果已保存至 analysis_results/red_ball_correlations.csv 和 analysis_results/red_blue_correlations.csv
+2026-07-23 16:52:00,932 - ERROR - 相关性可视化时出错: Image data of dtype object cannot be converted to float
+2026-07-23 16:52:00,935 - INFO - 分析报告已生成: analysis_results/analysis_report.md
